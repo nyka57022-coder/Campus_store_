@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Campus Store</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:Arial,sans-serif;background:#f5f6fa;color:#1f2937}
+header{background:#111827;color:#fff;padding:24px 16px;text-align:center}
+header h1{margin:0;font-size:28px}header p{margin:7px 0 0;color:#d1d5db}
+.container{max-width:950px;margin:auto;padding:20px 14px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:18px}
+button,.btn{border:0;border-radius:9px;padding:11px 15px;font-weight:700;cursor:pointer}
+.admin-btn{background:#111827;color:#fff}.add-btn{background:#2563eb;color:#fff}
+.products{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:18px}
+.card{background:#fff;border-radius:14px;overflow:hidden;box-shadow:0 3px 12px #00000012}
+.card img{width:100%;height:190px;object-fit:cover;background:#e5e7eb}.info{padding:15px}
+.info h2{margin:0 0 7px;font-size:19px}.price{font-size:18px;font-weight:700;margin-bottom:8px}.details{color:#6b7280;font-size:14px;min-height:38px;margin-bottom:13px}
+.buy{display:block;text-align:center;text-decoration:none;background:#25D366;color:white;padding:11px;border-radius:9px;font-weight:700}
+.panel{display:none;background:#fff;border-radius:14px;padding:18px;margin-bottom:22px;box-shadow:0 3px 12px #00000012}
+.panel.show{display:block}.panel h2{margin-top:0}
+label{display:block;font-size:14px;font-weight:700;margin:12px 0 6px}
+input,textarea{width:100%;padding:11px;border:1px solid #d1d5db;border-radius:8px;font-size:15px}
+textarea{resize:vertical;min-height:80px}.actions{display:flex;gap:8px;margin-top:14px}.danger{background:#fee2e2;color:#b91c1c}
+.empty{text-align:center;padding:45px 10px;color:#6b7280;background:#fff;border-radius:14px}
+small{color:#6b7280}footer{text-align:center;color:#6b7280;padding:25px;font-size:13px}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Campus Store 🛍️</h1>
+  <p>College products at your convenience</p>
+</header>
+
+<div class="container">
+  <div class="top">
+    <h2 style="margin:0">Products</h2>
+    <button class="admin-btn" onclick="toggleAdmin()">Manage Products</button>
+  </div>
+
+  <section id="admin" class="panel">
+    <h2>Add a Product</h2>
+    <small>Products are saved on this device in your browser.</small>
+
+    <label>Product name</label>
+    <input id="name" placeholder="e.g. Notebook">
+
+    <label>Price</label>
+    <input id="price" placeholder="e.g. 60" inputmode="decimal">
+
+    <label>Details</label>
+    <textarea id="details" placeholder="e.g. 200 pages, single line"></textarea>
+
+    <label>Product photo</label>
+    <input id="photo" type="file" accept="image/*">
+
+    <div class="actions">
+      <button class="add-btn" onclick="addProduct()">Add Product</button>
+      <button class="danger" onclick="clearProducts()">Delete All Products</button>
+    </div>
+  </section>
+
+  <div id="products" class="products"></div>
+</div>
+
+<footer>© 2026 Campus Store</footer>
+
+<script>
+const WHATSAPP = "917782932607";
+const defaultImage = "https://placehold.co/600x450?text=Product";
+let products = JSON.parse(localStorage.getItem("campusProducts") || "[]");
+
+function save(){localStorage.setItem("campusProducts",JSON.stringify(products));}
+function toggleAdmin(){document.getElementById("admin").classList.toggle("show");}
+
+function addProduct(){
+  const name=document.getElementById("name").value.trim();
+  const price=document.getElementById("price").value.trim();
+  const details=document.getElementById("details").value.trim();
+  const file=document.getElementById("photo").files[0];
+
+  if(!name || !price){alert("Please enter product name and price.");return;}
+
+  const finish=(image)=>{
+    products.push({name,price,details,image:image||defaultImage});
+    save(); render();
+    document.getElementById("name").value="";
+    document.getElementById("price").value="";
+    document.getElementById("details").value="";
+    document.getElementById("photo").value="";
+    alert("Product added!");
+  };
+
+  if(file){
+    const reader=new FileReader();
+    reader.onload=()=>finish(reader.result);
+    reader.readAsDataURL(file);
+  }else finish("");
+}
+
+async function orderProduct(i){
+  const p = products[i];
+  const message = `Hi, I want to order this product.\n\nProduct: ${p.name}\nPrice: ₹${p.price}\nDetails: ${p.details || "N/A"}\n\nPlease confirm availability.`;
+
+  // On supported mobile browsers, share the product image and message together.
+  if (p.image && p.image.startsWith("data:") && navigator.share && navigator.canShare) {
+    try {
+      const response = await fetch(p.image);
+      const blob = await response.blob();
+      const ext = blob.type.split("/")[1] || "jpg";
+      const file = new File([blob], `${p.name.replace(/[^a-z0-9]/gi,"_")}.${ext}`, {type: blob.type});
+      if (navigator.canShare({files:[file]})) {
+        await navigator.share({files:[file], text:message});
+        return;
+      }
+    } catch(e) {}
+  }
+
+  // Fallback: opens WhatsApp with the full product details.
+  window.open(`https://wa.me/${WHATSAPP}?text=${encodeURIComponent(message)}`, "_blank");
+}
+
+function deleteProduct(i){
+  if(confirm("Delete this product?")){
+    products.splice(i,1);save();render();
+  }
+}
+
+function clearProducts(){
+  if(confirm("Delete all products?")){
+    products=[];save();render();
+  }
+}
+
+function render(){
+  const box=document.getElementById("products");
+  if(!products.length){
+    box.innerHTML='<div class="empty" style="grid-column:1/-1">No products added yet.<br>Tap <b>Manage Products</b> to add your first product.</div>';
+    return;
+  }
+  box.innerHTML=products.map((p,i)=>{
+    const msg=encodeURIComponent(`Hi, I want to order ${p.name} for ₹${p.price}.`);
+    return `<article class="card">
+      <img src="${p.image}" alt="${escapeHtml(p.name)}">
+      <div class="info">
+        <h2>${escapeHtml(p.name)}</h2>
+        <div class="price">₹${escapeHtml(p.price)}</div>
+        <div class="details">${escapeHtml(p.details||"")}</div>
+        <button class="buy" onclick="orderProduct(${i})" style="width:100%">Order on WhatsApp</button>
+        <button onclick="deleteProduct(${i})" style="margin-top:8px;width:100%;background:#f3f4f6;color:#374151">Delete</button>
+      </div>
+    </article>`;
+  }).join("");
+}
+function escapeHtml(s){
+  return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[c]));
+}
+render();
+</script>
+</body>
+</html>
